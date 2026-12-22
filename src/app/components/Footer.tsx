@@ -1,6 +1,6 @@
 import React from "react";
 import { Youtube, Mail } from "lucide-react";
-import logo from "../../assets/footer-logo.webp";
+import logo from "../../assets/logo-wordmark.webp";
 import { ActionButton, LinkButton } from "./ui/Button";
 
 export const Footer = () => {
@@ -8,14 +8,11 @@ export const Footer = () => {
   const mailtoHref = `mailto:malyukids.info@gmail.com?subject=${mailSubject}`;
 
   return (
-    <footer className="bg-white text-gray-900 py-20 px-6 border-t border-gray-100">
+    <footer className="bg-white text-gray-900 py-14 md:py-20 px-6 border-t border-gray-100">
       <div className="container-shell">
         <div className="grid md:grid-cols-3 gap-16">
           <div className="space-y-8 col-span-1 md:col-span-2">
-            <div className="flex items-center gap-3">
-              <img src={logo} alt="Логотип MalyuKiDs" className="h-12 w-auto" />
-              <span className="text-3xl font-black tracking-tight">MalyuKiDs</span>
-            </div>
+            <img src={logo} alt="MalyuKiDs" width={560} height={128} className="h-10 w-auto" />
             <p className="text-gray-500 text-lg leading-relaxed max-w-md font-medium">
               Яскравий світ музики та анімації для дітей та батьків. Навчаємо, розважаємо та даруємо посмішки кожному.
             </p>
@@ -42,9 +39,9 @@ export const Footer = () => {
           </div>
 
           <div>
-            <h4 className="font-bold text-xl mb-8">Навігація</h4>
+            <h2 className="font-bold text-xl mb-8">Навігація</h2>
             <ul className="space-y-4 text-gray-500 font-bold">
-              <li><LinkButton href="/" variant="nav">Головна</LinkButton></li>
+              <li><LinkButton href="#" variant="nav">Головна</LinkButton></li>
               <li><LinkButton href="#music" variant="nav">Всі пісні</LinkButton></li>
               <li><LinkButton href="#videos" variant="nav">Відеокліпи</LinkButton></li>
               <li><LinkButton href="#platforms" variant="nav">Слухати</LinkButton></li>
@@ -53,15 +50,16 @@ export const Footer = () => {
 
         </div>
 
-        <div className="pt-20 mt-20 border-t border-gray-100 flex flex-col md:flex-row items-center justify-between gap-6 text-gray-400 font-bold text-sm">
+        <div className="pt-10 mt-14 md:pt-20 md:mt-20 border-t border-gray-100 flex flex-col md:flex-row items-center justify-between gap-6 text-gray-500 font-bold text-sm">
           <p>© 2026 MalyuKiDs. Всі права захищені.</p>
-          <div className="flex items-center gap-6">
-            <LinkButton href="/privacy.html" variant="muted">Політика конфіденційності</LinkButton>
-            <LinkButton href="/terms.html" variant="muted">Умови використання</LinkButton>
+          <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-6">
+            <LinkButton href="/privacy" variant="muted">Політика конфіденційності</LinkButton>
+            <LinkButton href="/terms" variant="muted">Умови використання</LinkButton>
             <ActionButton
               variant="muted"
               onClick={() => window.dispatchEvent(new Event("malyukids:open-cookie-settings"))}
               type="button"
+              className="text-sm font-bold"
             >
               Налаштування cookie
             </ActionButton>

@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Music, PlayCircle, Menu, X } from "lucide-react";
-import logo from "../../assets/footer-logo.webp";
+import logo from "../../assets/logo-wordmark.webp";
 import { LinkButton } from "./ui/Button";
 
 export const Navbar = () => {
@@ -17,10 +17,7 @@ export const Navbar = () => {
           aria-label="Перейти на початок сторінки"
           className="flex items-center gap-2 md:gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
         >
-          <img src={logo} alt="Логотип MalyuKiDs" className="h-10 w-auto md:h-12" />
-          <span className="text-2xl font-black tracking-tight text-gray-900 hidden sm:block">
-            MalyuKiDs
-          </span>
+          <img src={logo} alt="MalyuKiDs" width={560} height={128} className="h-8 w-auto md:h-10" />
         </a>
         
         <div className="hidden md:flex items-center gap-8">
@@ -38,7 +35,7 @@ export const Navbar = () => {
           <button
             type="button"
             onClick={() => setIsMobileMenuOpen((prev) => !prev)}
-            className="md:hidden text-gray-600 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+            className="md:hidden w-11 h-11 -mr-2 grid place-items-center text-gray-600 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
             aria-label={isMobileMenuOpen ? "Закрити меню" : "Відкрити меню"}
             aria-expanded={isMobileMenuOpen}
             aria-controls="mobile-nav-menu"
@@ -53,7 +50,7 @@ export const Navbar = () => {
               href="#music"
               variant="nav"
               onClick={closeMobileMenu}
-              className="text-gray-700 flex items-center gap-2"
+              className="py-2 text-gray-700 flex items-center gap-2"
             >
               <Music className="w-4 h-4" /> Пісні
             </LinkButton>
@@ -61,7 +58,7 @@ export const Navbar = () => {
               href="#videos"
               variant="nav"
               onClick={closeMobileMenu}
-              className="text-gray-700 flex items-center gap-2 hover:text-red-500 focus-visible:ring-red-500"
+              className="py-2 text-gray-700 flex items-center gap-2 hover:text-red-500 focus-visible:ring-red-500"
             >
               <PlayCircle className="w-4 h-4" /> Кліпи
             </LinkButton>

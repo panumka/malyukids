@@ -163,6 +163,25 @@
     font-size: var(--font-size);
   }
 
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
   h1 {
     font-size: var(--text-2xl);
     font-weight: var(--font-weight-medium);
@@ -209,7 +228,7 @@
   li,
   a,
   span {
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
   }
 }
 
@@ -219,7 +238,7 @@
   }
 
   .section-shell {
-    @apply py-24 px-6;
+    @apply py-16 md:py-24 px-4 md:px-6;
   }
 
   .section-shell-soft {
@@ -298,6 +317,45 @@
   }
 
   .muted-link:hover {
-    @apply text-gray-600;
+    @apply text-gray-900;
+  }
+
+  .video-cover {
+    @apply absolute inset-0 w-full h-full overflow-hidden grid place-items-center text-white;
+    @apply focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-blue-500;
+  }
+
+  .video-cover img {
+    /* The mobile zoom hides the black bars built into YouTube covers. */
+    @apply absolute inset-0 w-full h-full object-cover max-sm:scale-[1.16];
+  }
+
+  .video-cover-play {
+    @apply relative grid place-items-center w-16 h-16 rounded-full shadow-xl transition-transform group-hover:scale-110;
+    background-color: var(--brand-red);
+  }
+
+  .song-list {
+    @apply min-w-0 max-h-[26rem] overflow-y-auto rounded-3xl border border-gray-100 bg-gray-50 p-2;
+  }
+
+  .song-list-item {
+    @apply flex w-full gap-3 rounded-2xl px-3 py-3 text-left text-base font-bold leading-snug text-gray-700 transition-colors;
+    @apply hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500;
+  }
+
+  .song-list-item[aria-current="true"] {
+    @apply bg-white text-gray-900 shadow-sm;
+  }
+
+  .float-gentle {
+    animation: float-gentle 5s ease-in-out infinite;
+    transform: rotate(8deg);
+  }
+}
+
+@keyframes float-gentle {
+  50% {
+    transform: translateY(-12px) rotate(13deg);
   }
 }

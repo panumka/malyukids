@@ -8,13 +8,17 @@ Run `npm i` to install the dependencies.
 
 Run `npm run dev` to start the development server.
 
-## Playlist automation setup
+Run `npm run build` to create the production site in `dist/`, and `npm run preview` to check it locally.
 
-1. Copy `.env.example` to `.env`.
-2. Fill in YouTube audio source:
-- `VITE_YOUTUBE_CHANNEL_URL` in format `.../channel/UC...` (music pulls automatically from channel uploads playlist).
-- Optional override: `VITE_YOUTUBE_AUDIO_PLAYLIST_ID` if you want a specific audio playlist instead of all channel uploads.
-3. Fill in clips source:
-- `VITE_YOUTUBE_CLIPS_PLAYLIST_ID` for the YouTube clips playlist.
+The build refreshes the list of songs and clips, builds the site, and prerenders `dist/index.html`.
 
-When you add new releases/videos to those YouTube playlists, the site updates automatically without manual content edits.
+## Songs and clips
+
+Both lists come from YouTube playlists (the latest 15 videos of each):
+
+- Songs: by default, all full-length videos of the MalyuKiDs channel, without Shorts. To use your own playlist, set `VITE_YOUTUBE_AUDIO_PLAYLIST_ID`.
+- Clips: set `VITE_YOUTUBE_CLIPS_PLAYLIST_ID` to override the default clips playlist.
+
+Playlists must be public. Set the variables in `.env` locally (see `.env.example`) and in the Cloudflare Pages settings for production.
+
+The lists are saved to `src/data/playlists.json` on every build. Between builds, the Cloudflare Pages Function `functions/api/playlists.js` serves fresh lists (cached for one hour), so new videos appear without a redeploy. If it is unavailable, the site shows the saved lists.
