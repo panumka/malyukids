@@ -18,7 +18,7 @@ type Status = "idle" | "loading" | "ready" | "error";
 
 export const MusicPlayer = ({ songs: allSongs }: { songs: Video[] }) => {
   const songs = useShuffledSongs(allSongs);
-  // Empty until the visitor plays something: the first song of the list is shown.
+  // Empty until the visitor plays something: the first shuffled song is shown.
   const [currentId, setCurrentId] = useState("");
   const [status, setStatus] = useState<Status>("idle");
   const [isPlaying, setIsPlaying] = useState(false);
@@ -64,7 +64,7 @@ export const MusicPlayer = ({ songs: allSongs }: { songs: Video[] }) => {
         width: "100%",
         height: "100%",
         videoId,
-        playerVars: { autoplay: 1, rel: 0, playsinline: 1 },
+        playerVars: { autoplay: 1, controls: 0, fs: 0, rel: 0, playsinline: 1 },
         events: {
           onReady: ({ target: player }) => {
             if (!isMountedRef.current) {
@@ -123,11 +123,6 @@ export const MusicPlayer = ({ songs: allSongs }: { songs: Video[] }) => {
     playSong(list[(index + offset + list.length) % list.length].id);
   };
 
-  const chooseSong = (id: string, index: number) => {
-    trackEvent("audio_play", { track_index: index + 1 });
-    playSong(id);
-  };
-
   const togglePlayPause = () => {
     if (isPlaying) {
       trackEvent("audio_pause", { track_index: currentIndex + 1 });
@@ -161,104 +156,78 @@ export const MusicPlayer = ({ songs: allSongs }: { songs: Video[] }) => {
         <p className="section-desc max-w-2xl">Слухайте наші пісні у плеєрі прямо на сайті</p>
       </div>
 
-      <div className="card-shell p-4 md:p-6 grid lg:grid-cols-2 gap-6">
-        <div className="min-w-0">
-          <div className="relative aspect-video min-h-[200px] w-full overflow-hidden rounded-3xl bg-gray-900">
+      <div className="card-shell p-4 md:p-6">
+        <div className="card-soft p-4 md:p-6 flex flex-col sm:flex-row items-center gap-5">
+          <div className="relative w-44 aspect-video shrink-0 overflow-hidden rounded-2xl bg-gray-900">
             <div ref={hostRef} className="absolute inset-0 [&>iframe]:w-full [&>iframe]:h-full" />
             {(status === "idle" || status === "loading") && (
-              <button
-                type="button"
-                onClick={togglePlayPause}
-                disabled={status === "loading"}
-                aria-label={`Відтворити: ${currentSong.title}`}
-                className="video-cover group"
-              >
-                <img src={videoCoverUrl(currentSong.id)} alt="" loading="lazy" />
-                <span className={cn("video-cover-play", status === "loading" && "animate-pulse")}>
-                  <Play className="w-7 h-7 ml-1 fill-current" />
-                </span>
-              </button>
+              <img
+                src={videoCoverUrl(currentSong.id)}
+                alt=""
+                loading="lazy"
+                className={cn("absolute inset-0 w-full h-full object-cover", status === "loading" && "animate-pulse")}
+              />
             )}
           </div>
 
-          <div className="mt-5 flex flex-col sm:flex-row lg:flex-col xl:flex-row items-center gap-4">
-            <div className="min-w-0 flex-1 text-center sm:text-left lg:text-center xl:text-left" aria-live="polite">
-              <p className="text-sm font-medium text-gray-500">
-                {status === "loading"
-                  ? "Завантаження…"
-                  : `${isPlaying ? "Зараз грає" : "Пісня"} ${currentIndex + 1} з ${songs.length}`}
-              </p>
-              <h3 className="font-black text-lg leading-snug text-gray-900">{currentSong.title}</h3>
-            </div>
-
-            <div className="flex items-center gap-3 shrink-0">
-              <ActionButton
-                type="button"
-                variant="iconControl"
-                onClick={() => playByOffset(-1)}
-                className="w-11 h-11 rounded-full"
-                aria-label="Попередня пісня"
-              >
-                <SkipBack className="w-5 h-5" />
-              </ActionButton>
-              <ActionButton
-                type="button"
-                variant="primary"
-                onClick={togglePlayPause}
-                disabled={status === "loading"}
-                className="w-12 h-12 disabled:opacity-40"
-                aria-label={isPlaying ? "Пауза" : "Відтворити"}
-              >
-                {isPlaying ? <Pause className="w-6 h-6" /> : <Play className="w-6 h-6 ml-0.5" />}
-              </ActionButton>
-              <ActionButton
-                type="button"
-                variant="iconControl"
-                onClick={stopPlayback}
-                disabled={status !== "ready"}
-                className="w-11 h-11 rounded-full"
-                aria-label="Зупинити"
-              >
-                <Square className="w-4 h-4 fill-current" />
-              </ActionButton>
-              <ActionButton
-                type="button"
-                variant="iconControl"
-                onClick={playNext}
-                className="w-11 h-11 rounded-full"
-                aria-label="Наступна пісня"
-              >
-                <SkipForward className="w-5 h-5" />
-              </ActionButton>
-            </div>
+          <div className="min-w-0 w-full sm:w-auto sm:flex-1 text-center sm:text-left" aria-live="polite">
+            <p className="text-sm font-medium text-gray-500 mb-1">
+              {status === "loading" ? "Завантаження…" : isPlaying ? "Зараз грає" : "Натисніть, щоб слухати"}
+            </p>
+            <h3 className="font-black text-lg leading-snug text-gray-900 line-clamp-2">{currentSong.title}</h3>
           </div>
 
-          {status === "error" && (
-            <p role="alert" className="mt-4 rounded-2xl bg-amber-50 border border-amber-300 p-4 text-amber-900 font-medium">
-              Не вдалося відтворити пісню. Спробуйте іншу або{" "}
-              <a className="underline font-bold" href={YOUTUBE_CHANNEL_URL} target="_blank" rel="noopener noreferrer">
-                послухайте на YouTube
-              </a>
-              .
-            </p>
-          )}
+          <div className="flex items-center gap-3 shrink-0">
+            <ActionButton
+              type="button"
+              variant="iconControl"
+              onClick={() => playByOffset(-1)}
+              className="w-11 h-11 rounded-full"
+              aria-label="Попередня пісня"
+            >
+              <SkipBack className="w-5 h-5" />
+            </ActionButton>
+            <ActionButton
+              type="button"
+              variant="primary"
+              onClick={togglePlayPause}
+              disabled={status === "loading"}
+              className="w-12 h-12 disabled:opacity-40"
+              aria-label={isPlaying ? "Пауза" : "Відтворити"}
+            >
+              {isPlaying ? <Pause className="w-6 h-6" /> : <Play className="w-6 h-6 ml-0.5" />}
+            </ActionButton>
+            <ActionButton
+              type="button"
+              variant="iconControl"
+              onClick={stopPlayback}
+              disabled={status !== "ready"}
+              className="w-11 h-11 rounded-full"
+              aria-label="Зупинити"
+            >
+              <Square className="w-4 h-4 fill-current" />
+            </ActionButton>
+            <ActionButton
+              type="button"
+              variant="iconControl"
+              onClick={playNext}
+              className="w-11 h-11 rounded-full"
+              aria-label="Наступна пісня"
+            >
+              <SkipForward className="w-5 h-5" />
+            </ActionButton>
+          </div>
         </div>
 
-        <ol className="song-list" aria-label="Список пісень">
-          {songs.map((song, index) => (
-            <li key={song.id}>
-              <button
-                type="button"
-                onClick={() => chooseSong(song.id, index)}
-                aria-current={song.id === currentSong.id ? "true" : undefined}
-                className="song-list-item"
-              >
-                <span className="w-6 shrink-0 text-right text-gray-500">{index + 1}</span>
-                <span className="min-w-0">{song.title}</span>
-              </button>
-            </li>
-          ))}
-        </ol>
+        {status === "error" && (
+          <p role="alert" className="mt-4 rounded-2xl bg-amber-50 border border-amber-300 p-4 text-amber-900 font-medium">
+            Не вдалося відтворити пісню. Спробуйте іншу або{" "}
+            <a className="underline font-bold" href={YOUTUBE_CHANNEL_URL} target="_blank" rel="noopener noreferrer">
+              послухайте на YouTube
+            </a>
+            .
+          </p>
+        )}
       </div>
     </Section>
   );
