@@ -8,13 +8,17 @@ Run `npm i` to install the dependencies.
 
 Run `npm run dev` to start the development server.
 
-## Playlist automation setup
+Run `npm run build` to create the production site in `dist/`, and `npm run preview` to check it locally.
 
-1. Copy `.env.example` to `.env`.
-2. Fill in YouTube audio source:
-- `VITE_YOUTUBE_CHANNEL_URL` in format `.../channel/UC...` (music pulls automatically from channel uploads playlist).
-- Optional override: `VITE_YOUTUBE_AUDIO_PLAYLIST_ID` if you want a specific audio playlist instead of all channel uploads.
-3. Fill in clips source:
-- `VITE_YOUTUBE_CLIPS_PLAYLIST_ID` for the YouTube clips playlist.
+The build refreshes the list of songs and clips, builds the site, and prerenders `dist/index.html`.
 
-When you add new releases/videos to those YouTube playlists, the site updates automatically without manual content edits.
+## Songs and clips
+
+- Songs: the full list is saved in `src/data/playlists.json`. New full-length channel videos (no Shorts, no clips) and new songs at the top of the audio playlist are added to the top of the list automatically.
+- Clips: the first 15 videos of the clips playlist.
+
+To use other public playlists, set `VITE_YOUTUBE_AUDIO_PLAYLIST_ID` and `VITE_YOUTUBE_CLIPS_PLAYLIST_ID` in `.env` locally (see `.env.example`) and in the Cloudflare Pages settings for production.
+
+Every build adds new songs to `src/data/playlists.json`. YouTube feeds contain only 15 videos, so run `npm run build` and commit this file from time to time (at least once per 15 releases). To remove a song or change the order, edit the file.
+
+Between builds, the Cloudflare Pages Function `functions/api/playlists.js` serves recent songs and clips (cached for one hour), so new videos appear without a redeploy. If it is unavailable, the site shows the saved lists.

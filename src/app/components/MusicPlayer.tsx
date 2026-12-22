@@ -1,338 +1,262 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import {
-  Disc,
-  Pause,
-  Play,
-  SkipBack,
-  SkipForward,
-  Square,
-} from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { Pause, Play, SkipBack, SkipForward, Square } from "lucide-react";
 import { trackEvent } from "../lib/analytics";
+import type { Video } from "../lib/playlists";
+import {
+  loadYouTubeApi,
+  PLAYER_STATE,
+  videoCoverUrl,
+  YOUTUBE_CHANNEL_URL,
+  YOUTUBE_NOCOOKIE_HOST,
+  type YouTubePlayer,
+} from "../lib/youtube";
 import { ActionButton } from "./ui/Button";
+import { cn } from "./ui/cn";
 import { Section } from "./ui/Section";
 
-const youtubeAudioPlaylistId =
-  import.meta.env.VITE_YOUTUBE_AUDIO_PLAYLIST_ID ?? "";
-const youtubeChannelUrl =
-  import.meta.env.VITE_YOUTUBE_CHANNEL_URL ??
-  "https://music.youtube.com/channel/UCLYln8IsH0RxL4ahcCr-BOw";
+type Status = "idle" | "loading" | "ready" | "error";
 
-const extractChannelId = (value: string): string => {
-  const trimmed = value.trim();
-  if (!trimmed) return "";
-
-  const channelUrlMatch = trimmed.match(/\/channel\/(UC[a-zA-Z0-9_-]{22})/);
-  if (channelUrlMatch?.[1]) return channelUrlMatch[1];
-
-  if (/^UC[a-zA-Z0-9_-]{22}$/.test(trimmed)) return trimmed;
-
-  return "";
-};
-
-const youtubeChannelId = extractChannelId(youtubeChannelUrl);
-const youtubeUploadsPlaylistId = youtubeChannelId ? `UU${youtubeChannelId.slice(2)}` : "";
-const resolvedYoutubeAudioPlaylistId = youtubeAudioPlaylistId || youtubeUploadsPlaylistId;
-
-declare global {
-  interface Window {
-    YT?: {
-      Player: new (
-        elementId: string,
-        config: {
-          height?: string;
-          width?: string;
-          playerVars?: Record<string, string | number>;
-          events?: {
-            onReady?: (event: { target: YouTubePlayer }) => void;
-            onStateChange?: (event: { data: number; target: YouTubePlayer }) => void;
-          };
-        },
-      ) => YouTubePlayer;
-      PlayerState?: {
-        PLAYING?: number;
-        ENDED?: number;
-      };
-    };
-    onYouTubeIframeAPIReady?: (() => void) | undefined;
-  }
-}
-
-type YouTubePlayer = {
-  destroy?: () => void;
-  playVideo?: () => void;
-  pauseVideo?: () => void;
-  stopVideo?: () => void;
-  nextVideo?: () => void;
-  previousVideo?: () => void;
-  playVideoAt?: (index: number) => void;
-  getPlaylist?: () => string[];
-  getPlaylistIndex?: () => number;
-  getVideoData?: () => { title?: string };
-};
-
-export const MusicPlayer = () => {
-  const [trackIds, setTrackIds] = useState<string[]>([]);
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [currentTitle, setCurrentTitle] = useState("MalyuKiDs");
+export const MusicPlayer = ({ songs }: { songs: Video[] }) => {
+  const [currentId, setCurrentId] = useState(songs[0]?.id ?? "");
+  const [status, setStatus] = useState<Status>("idle");
   const [isPlaying, setIsPlaying] = useState(false);
-  const [isReady, setIsReady] = useState(false);
-  const [isSectionVisible, setIsSectionVisible] = useState(false);
 
-  const sectionRef = useRef<HTMLElement | null>(null);
+  const hostRef = useRef<HTMLDivElement | null>(null);
   const playerRef = useRef<YouTubePlayer | null>(null);
-  const hasInitializedRandomTrackRef = useRef(false);
-  const loaderElementId = useMemo(
-    () => `youtube-audio-loader-${resolvedYoutubeAudioPlaylistId || "empty"}`,
-    [resolvedYoutubeAudioPlaylistId],
-  );
+  const isMountedRef = useRef(false);
+  // The player keeps its first callbacks, so they read the latest values from here.
+  const latestRef = useRef({ songs, currentId });
+  latestRef.current = { songs, currentId };
 
   useEffect(() => {
-    const el = sectionRef.current;
-    if (!el || isSectionVisible) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const isIntersecting = entries.some((entry) => entry.isIntersecting);
-        if (isIntersecting) {
-          setIsSectionVisible(true);
-          observer.disconnect();
-        }
-      },
-      { rootMargin: "200px 0px" },
-    );
-
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [isSectionVisible]);
-
-  useEffect(() => {
-    if (!resolvedYoutubeAudioPlaylistId || !isSectionVisible) return;
-
-    let disposed = false;
-
-    const syncFromPlayer = (player: YouTubePlayer) => {
-      if (disposed) return;
-      const ids = player.getPlaylist?.() ?? [];
-      const index = player.getPlaylistIndex?.() ?? 0;
-      const title = player.getVideoData?.().title ?? "MalyuKiDs";
-      setTrackIds(ids);
-      setCurrentIndex(Math.max(index, 0));
-      setCurrentTitle(title);
-    };
-
-    const mountPlayer = () => {
-      if (!window.YT?.Player) return;
-
-      playerRef.current = new window.YT.Player(loaderElementId, {
-        height: "0",
-        width: "0",
-        playerVars: {
-          listType: "playlist",
-          list: resolvedYoutubeAudioPlaylistId,
-          autoplay: 0,
-          controls: 0,
-          rel: 0,
-        },
-        events: {
-          onReady: (event) => {
-            if (disposed) return;
-            setIsReady(true);
-            syncFromPlayer(event.target);
-
-            if (!hasInitializedRandomTrackRef.current) {
-              const ids = event.target.getPlaylist?.() ?? [];
-              if (ids.length > 1) {
-                const randomIndex = Math.floor(Math.random() * ids.length);
-                event.target.playVideoAt?.(randomIndex);
-                event.target.pauseVideo?.();
-                setCurrentIndex(randomIndex);
-              }
-              hasInitializedRandomTrackRef.current = true;
-            }
-          },
-          onStateChange: (event) => {
-            if (disposed) return;
-
-            if (event.data === window.YT?.PlayerState?.ENDED) {
-              const ids = event.target.getPlaylist?.() ?? [];
-              const index = event.target.getPlaylistIndex?.() ?? 0;
-              if (ids.length > 0) {
-                if (index >= ids.length - 1) {
-                  event.target.playVideoAt?.(0);
-                } else {
-                  event.target.nextVideo?.();
-                }
-                return;
-              }
-            }
-
-            syncFromPlayer(event.target);
-            setIsPlaying(event.data === window.YT?.PlayerState?.PLAYING);
-          },
-        },
-      });
-    };
-
-    const previousReady = window.onYouTubeIframeAPIReady;
-    window.onYouTubeIframeAPIReady = () => {
-      previousReady?.();
-      mountPlayer();
-    };
-
-    if (window.YT?.Player) {
-      mountPlayer();
-    } else {
-      const existingScript = document.querySelector('script[src="https://www.youtube.com/iframe_api"]');
-      if (!existingScript) {
-        const tag = document.createElement("script");
-        tag.src = "https://www.youtube.com/iframe_api";
-        document.body.appendChild(tag);
-      }
-    }
-
+    isMountedRef.current = true;
+    const pauseForClip = () => playerRef.current?.pauseVideo();
+    window.addEventListener("malyukids:clip-open", pauseForClip);
     return () => {
-      disposed = true;
-      playerRef.current?.destroy?.();
+      window.removeEventListener("malyukids:clip-open", pauseForClip);
+      isMountedRef.current = false;
+      playerRef.current?.destroy();
       playerRef.current = null;
     };
-  }, [loaderElementId, resolvedYoutubeAudioPlaylistId, isSectionVisible]);
+  }, []);
 
-  const currentTrackId = trackIds[currentIndex];
-  const coverUrl = currentTrackId
-    ? `https://i.ytimg.com/vi/${currentTrackId}/hqdefault.jpg`
-    : "";
+  const currentIndex = Math.max(
+    songs.findIndex((song) => song.id === currentId),
+    0,
+  );
+  const currentSong = songs[currentIndex];
 
-  const togglePlayPause = () => {
-    if (!playerRef.current || !isReady) return;
-    if (isPlaying) {
-      trackEvent("audio_pause", {
-        track_index: currentIndex + 1,
+  const createPlayer = async () => {
+    setStatus("loading");
+    try {
+      const YT = await loadYouTubeApi();
+      if (!isMountedRef.current || !hostRef.current) return;
+
+      // YouTube replaces this element with an iframe, so React must not own it.
+      const target = document.createElement("div");
+      hostRef.current.replaceChildren(target);
+
+      const videoId = latestRef.current.currentId;
+      new YT.Player(target, {
+        host: YOUTUBE_NOCOOKIE_HOST,
+        width: "100%",
+        height: "100%",
+        videoId,
+        playerVars: { autoplay: 1, rel: 0, playsinline: 1 },
+        events: {
+          onReady: ({ target: player }) => {
+            if (!isMountedRef.current) {
+              player.destroy();
+              return;
+            }
+            playerRef.current = player;
+            setStatus("ready");
+            // Another song may have been chosen while the player was loading.
+            if (latestRef.current.currentId !== videoId) {
+              player.loadVideoById(latestRef.current.currentId);
+            } else {
+              player.playVideo();
+            }
+          },
+          onStateChange: ({ data }) => {
+            if (data === PLAYER_STATE.PLAYING) {
+              setStatus("ready");
+              setIsPlaying(true);
+            } else if (data === PLAYER_STATE.PAUSED) {
+              setIsPlaying(false);
+            } else if (data === PLAYER_STATE.ENDED) {
+              setIsPlaying(false);
+              playByOffset(1);
+            }
+          },
+          onError: () => {
+            setIsPlaying(false);
+            setStatus("error");
+          },
+        },
       });
-      playerRef.current.pauseVideo?.();
-      return;
+    } catch {
+      if (isMountedRef.current) setStatus("error");
     }
-    trackEvent("audio_play", {
-      track_index: currentIndex + 1,
-    });
-    playerRef.current.playVideo?.();
   };
 
-  const playPrevious = () => {
-    if (!playerRef.current || !isReady) return;
-    const ids = playerRef.current.getPlaylist?.() ?? [];
-    const index = playerRef.current.getPlaylistIndex?.() ?? 0;
-    if (ids.length > 0 && index <= 0) {
-      playerRef.current.playVideoAt?.(ids.length - 1);
+  const playSong = (id: string) => {
+    setCurrentId(id);
+    latestRef.current.currentId = id;
+    if (playerRef.current) {
+      setStatus("ready");
+      playerRef.current.loadVideoById(id);
+    } else if (status !== "loading") {
+      void createPlayer();
+    }
+  };
+
+  const playByOffset = (offset: number) => {
+    const { songs: list, currentId: id } = latestRef.current;
+    if (list.length === 0) return;
+    const index = Math.max(
+      list.findIndex((song) => song.id === id),
+      0,
+    );
+    playSong(list[(index + offset + list.length) % list.length].id);
+  };
+
+  const chooseSong = (id: string, index: number) => {
+    trackEvent("audio_play", { track_index: index + 1 });
+    playSong(id);
+  };
+
+  const togglePlayPause = () => {
+    if (isPlaying) {
+      trackEvent("audio_pause", { track_index: currentIndex + 1 });
+      playerRef.current?.pauseVideo();
       return;
     }
-    playerRef.current.previousVideo?.();
+    trackEvent("audio_play", { track_index: currentIndex + 1 });
+    if (playerRef.current && status === "ready") {
+      playerRef.current.playVideo();
+    } else {
+      playSong(currentSong.id);
+    }
   };
 
   const playNext = () => {
-    if (!playerRef.current || !isReady) return;
-    const ids = playerRef.current.getPlaylist?.() ?? [];
-    const index = playerRef.current.getPlaylistIndex?.() ?? 0;
-
-    trackEvent("audio_next", {
-      track_index: currentIndex + 1,
-    });
-
-    if (ids.length > 0 && index >= ids.length - 1) {
-      playerRef.current.playVideoAt?.(0);
-      return;
-    }
-
-    playerRef.current.nextVideo?.();
+    trackEvent("audio_next", { track_index: currentIndex + 1 });
+    playByOffset(1);
   };
 
   const stopPlayback = () => {
-    if (!playerRef.current || !isReady) return;
-    playerRef.current.stopVideo?.();
+    playerRef.current?.stopVideo();
     setIsPlaying(false);
   };
 
+  if (!currentSong) return null;
+
   return (
-    <Section id="music" className="scroll-mt-24 md:scroll-mt-28">
-      <div ref={sectionRef}>
-        <div className="flex flex-col md:flex-row items-end justify-between mb-16 gap-8">
-          <div className="space-y-4">
-            <h2 className="section-title">Музика</h2>
-            <p className="section-desc max-w-2xl">
-              Слухайте наші пісні у плеєрі прямо на сайті
-            </p>
+    <Section id="music">
+      <div className="mb-10 md:mb-16 space-y-4">
+        <h2 className="section-title">Музика</h2>
+        <p className="section-desc max-w-2xl">Слухайте наші пісні у плеєрі прямо на сайті</p>
+      </div>
+
+      <div className="card-shell p-4 md:p-6 grid lg:grid-cols-2 gap-6">
+        <div className="min-w-0">
+          <div className="relative aspect-video min-h-[200px] w-full overflow-hidden rounded-3xl bg-gray-900">
+            <div ref={hostRef} className="absolute inset-0 [&>iframe]:w-full [&>iframe]:h-full" />
+            {(status === "idle" || status === "loading") && (
+              <button
+                type="button"
+                onClick={togglePlayPause}
+                disabled={status === "loading"}
+                aria-label={`Відтворити: ${currentSong.title}`}
+                className="video-cover group"
+              >
+                <img src={videoCoverUrl(currentSong.id)} alt="" loading="lazy" />
+                <span className={cn("video-cover-play", status === "loading" && "animate-pulse")}>
+                  <Play className="w-7 h-7 ml-1 fill-current" />
+                </span>
+              </button>
+            )}
           </div>
+
+          <div className="mt-5 flex flex-col sm:flex-row lg:flex-col xl:flex-row items-center gap-4">
+            <div className="min-w-0 flex-1 text-center sm:text-left lg:text-center xl:text-left" aria-live="polite">
+              <p className="text-sm font-medium text-gray-500">
+                {status === "loading"
+                  ? "Завантаження…"
+                  : `${isPlaying ? "Зараз грає" : "Пісня"} ${currentIndex + 1} з ${songs.length}`}
+              </p>
+              <h3 className="font-black text-lg leading-snug text-gray-900">{currentSong.title}</h3>
+            </div>
+
+            <div className="flex items-center gap-3 shrink-0">
+              <ActionButton
+                type="button"
+                variant="iconControl"
+                onClick={() => playByOffset(-1)}
+                className="w-11 h-11 rounded-full"
+                aria-label="Попередня пісня"
+              >
+                <SkipBack className="w-5 h-5" />
+              </ActionButton>
+              <ActionButton
+                type="button"
+                variant="primary"
+                onClick={togglePlayPause}
+                disabled={status === "loading"}
+                className="w-12 h-12 disabled:opacity-40"
+                aria-label={isPlaying ? "Пауза" : "Відтворити"}
+              >
+                {isPlaying ? <Pause className="w-6 h-6" /> : <Play className="w-6 h-6 ml-0.5" />}
+              </ActionButton>
+              <ActionButton
+                type="button"
+                variant="iconControl"
+                onClick={stopPlayback}
+                disabled={status !== "ready"}
+                className="w-11 h-11 rounded-full"
+                aria-label="Зупинити"
+              >
+                <Square className="w-4 h-4 fill-current" />
+              </ActionButton>
+              <ActionButton
+                type="button"
+                variant="iconControl"
+                onClick={playNext}
+                className="w-11 h-11 rounded-full"
+                aria-label="Наступна пісня"
+              >
+                <SkipForward className="w-5 h-5" />
+              </ActionButton>
+            </div>
+          </div>
+
+          {status === "error" && (
+            <p role="alert" className="mt-4 rounded-2xl bg-amber-50 border border-amber-300 p-4 text-amber-900 font-medium">
+              Не вдалося відтворити пісню. Спробуйте іншу або{" "}
+              <a className="underline font-bold" href={YOUTUBE_CHANNEL_URL} target="_blank" rel="noopener noreferrer">
+                послухайте на YouTube
+              </a>
+              .
+            </p>
+          )}
         </div>
 
-        {resolvedYoutubeAudioPlaylistId ? (
-          <article className="card-shell p-6">
-            <div id={loaderElementId} className="hidden" aria-hidden="true" />
-
-            <div className="card-soft p-4 md:p-6 flex flex-col sm:flex-row items-center gap-5">
-              <div className="w-24 h-24 rounded-2xl overflow-hidden bg-white border border-gray-100 shrink-0">
-                {coverUrl ? (
-                  <img src={coverUrl} alt={currentTitle} className="w-full h-full object-cover" loading="lazy" />
-                ) : (
-                  <div className="w-full h-full grid place-items-center text-gray-400">
-                    <Disc className="w-8 h-8" />
-                  </div>
-                )}
-              </div>
-
-              <div className="min-w-0 flex-1 text-center sm:text-left">
-                <p className="text-xs font-black uppercase tracking-wider text-gray-400 mb-1">Зараз грає</p>
-                <h4 className="font-black text-lg text-gray-900 truncate">
-                  {currentTitle}
-                </h4>
-                <p className="text-sm font-medium text-gray-500 mt-1">
-                  {trackIds.length > 0 ? `Трек ${currentIndex + 1} з ${trackIds.length}` : "Завантаження треків..."}
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-                <ActionButton
-                  variant="iconControl"
-                  onClick={playPrevious}
-                  disabled={!isReady}
-                  className="w-11 h-11 rounded-full"
-                  aria-label="Попередній трек"
-                >
-                  <SkipBack className="w-5 h-5" />
-                </ActionButton>
-                <ActionButton
-                  variant="primary"
-                  onClick={togglePlayPause}
-                  disabled={!isReady}
-                  className="w-12 h-12 rounded-full bg-red-600 text-white grid place-items-center disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 focus-visible:ring-offset-2"
-                  aria-label={isPlaying ? "Пауза" : "Відтворити"}
-                >
-                  {isPlaying ? <Pause className="w-6 h-6" /> : <Play className="w-6 h-6 ml-0.5" />}
-                </ActionButton>
-                <ActionButton
-                  variant="iconControl"
-                  onClick={stopPlayback}
-                  disabled={!isReady}
-                  className="w-11 h-11 rounded-full"
-                  aria-label="Зупинити"
-                >
-                  <Square className="w-4 h-4 fill-current" />
-                </ActionButton>
-                <ActionButton
-                  variant="iconControl"
-                  onClick={playNext}
-                  disabled={!isReady}
-                  className="w-11 h-11 rounded-full"
-                  aria-label="Наступний трек"
-                >
-                  <SkipForward className="w-5 h-5" />
-                </ActionButton>
-              </div>
-            </div>
-          </article>
-        ) : (
-          <div className="rounded-[2rem] border-2 border-dashed border-gray-300 bg-gray-50 p-8 text-gray-700">
-            <p className="font-bold mb-2">Музика скоро з’явиться тут.</p>
-          </div>
-        )}
+        <ol className="song-list" aria-label="Список пісень">
+          {songs.map((song, index) => (
+            <li key={song.id}>
+              <button
+                type="button"
+                onClick={() => chooseSong(song.id, index)}
+                aria-current={song.id === currentSong.id ? "true" : undefined}
+                className="song-list-item"
+              >
+                <span className="w-6 shrink-0 text-right text-gray-500">{index + 1}</span>
+                <span className="min-w-0">{song.title}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
       </div>
     </Section>
   );

@@ -14,8 +14,9 @@ declare global {
 const ensureGtagShim = () => {
   window.dataLayer = window.dataLayer || [];
   if (!window.gtag) {
-    window.gtag = function gtag(...args: unknown[]) {
-      window.dataLayer?.push(args);
+    // Google's script ignores plain arrays: it needs the real `arguments` object.
+    window.gtag = function gtag() {
+      window.dataLayer?.push(arguments);
     };
   }
 };

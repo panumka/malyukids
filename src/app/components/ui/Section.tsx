@@ -10,7 +10,7 @@ type SectionProps = {
 };
 
 export const Section = ({ id, soft = false, className, innerClassName, children }: SectionProps) => (
-  <section id={id} className={cn("section-shell", soft ? "section-shell-soft" : "bg-white", className)}>
+  <section id={id} className={cn("section-shell scroll-mt-14 md:scroll-mt-16", soft ? "section-shell-soft" : "bg-white", className)}>
     <div className={cn("container-shell", innerClassName)}>{children}</div>
   </section>
 );
