@@ -335,19 +335,6 @@
     background-color: var(--brand-red);
   }
 
-  .song-list {
-    @apply min-w-0 max-h-[26rem] overflow-y-auto rounded-3xl border border-gray-100 bg-gray-50 p-2;
-  }
-
-  .song-list-item {
-    @apply flex w-full gap-3 rounded-2xl px-3 py-3 text-left text-base font-bold leading-snug text-gray-700 transition-colors;
-    @apply hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500;
-  }
-
-  .song-list-item[aria-current="true"] {
-    @apply bg-white text-gray-900 shadow-sm;
-  }
-
   .float-gentle {
     animation: float-gentle 5s ease-in-out infinite;
     transform: rotate(8deg);
