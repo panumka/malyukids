@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { mergeSongs } from "../../../shared/playlists.mjs";
 import savedPlaylists from "../../data/playlists.json";
 
 export type Video = { id: string; title: string };
@@ -18,7 +19,9 @@ export const usePlaylists = (): Playlists => {
     fetch("/api/playlists", { signal: controller.signal })
       .then((response) => (response.ok ? response.json() : null))
       .then((data) => {
-        if (isVideoList(data?.songs) && isVideoList(data?.clips)) setPlaylists(data);
+        if (isVideoList(data?.songs) && isVideoList(data?.clips)) {
+          setPlaylists({ songs: mergeSongs(data.songs, savedPlaylists.songs), clips: data.clips });
+        }
       })
       .catch(() => {
         // Keep the saved list.

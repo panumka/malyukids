@@ -14,11 +14,11 @@ The build refreshes the list of songs and clips, builds the site, and prerenders
 
 ## Songs and clips
 
-Both lists come from YouTube playlists (the latest 15 videos of each):
+- Songs: the full list is saved in `src/data/playlists.json`. New full-length channel videos (no Shorts, no clips) and new songs at the top of the audio playlist are added to the top of the list automatically.
+- Clips: the first 15 videos of the clips playlist.
 
-- Songs: by default, all full-length videos of the MalyuKiDs channel, without Shorts. To use your own playlist, set `VITE_YOUTUBE_AUDIO_PLAYLIST_ID`.
-- Clips: set `VITE_YOUTUBE_CLIPS_PLAYLIST_ID` to override the default clips playlist.
+To use other public playlists, set `VITE_YOUTUBE_AUDIO_PLAYLIST_ID` and `VITE_YOUTUBE_CLIPS_PLAYLIST_ID` in `.env` locally (see `.env.example`) and in the Cloudflare Pages settings for production.
 
-Playlists must be public. Set the variables in `.env` locally (see `.env.example`) and in the Cloudflare Pages settings for production.
+Every build adds new songs to `src/data/playlists.json`. YouTube feeds contain only 15 videos, so run `npm run build` and commit this file from time to time (at least once per 15 releases). To remove a song or change the order, edit the file.
 
-The lists are saved to `src/data/playlists.json` on every build. Between builds, the Cloudflare Pages Function `functions/api/playlists.js` serves fresh lists (cached for one hour), so new videos appear without a redeploy. If it is unavailable, the site shows the saved lists.
+Between builds, the Cloudflare Pages Function `functions/api/playlists.js` serves recent songs and clips (cached for one hour), so new videos appear without a redeploy. If it is unavailable, the site shows the saved lists.
