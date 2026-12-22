@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Pause, Play, SkipBack, SkipForward, Square } from "lucide-react";
 import { trackEvent } from "../lib/analytics";
-import type { Video } from "../lib/playlists";
+import { useShuffledSongs, type Video } from "../lib/playlists";
 import {
   loadYouTubeApi,
   PLAYER_STATE,
@@ -16,8 +16,10 @@ import { Section } from "./ui/Section";
 
 type Status = "idle" | "loading" | "ready" | "error";
 
-export const MusicPlayer = ({ songs }: { songs: Video[] }) => {
-  const [currentId, setCurrentId] = useState(songs[0]?.id ?? "");
+export const MusicPlayer = ({ songs: allSongs }: { songs: Video[] }) => {
+  const songs = useShuffledSongs(allSongs);
+  // Empty until the visitor plays something: the first song of the list is shown.
+  const [currentId, setCurrentId] = useState("");
   const [status, setStatus] = useState<Status>("idle");
   const [isPlaying, setIsPlaying] = useState(false);
 

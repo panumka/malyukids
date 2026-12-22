@@ -71,7 +71,5 @@ export const fetchPlaylists = async (env = {}) => {
     fetchPlaylist(env.VITE_YOUTUBE_AUDIO_PLAYLIST_ID || DEFAULT_AUDIO_PLAYLIST_ID),
     fetchPlaylist(env.VITE_YOUTUBE_CLIPS_PLAYLIST_ID || DEFAULT_CLIPS_PLAYLIST_ID),
   ]);
-  const clipIds = new Set(clips.map((clip) => clip.id));
-  const newVideos = channelVideos.filter((video) => !clipIds.has(video.id));
-  return { songs: mergeSongs(newVideos, playlistSongs), clips };
+  return { songs: mergeSongs(channelVideos, playlistSongs), clips };
 };
