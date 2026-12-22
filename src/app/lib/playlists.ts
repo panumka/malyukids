@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { mergeSongs } from "../../../shared/playlists.mjs";
 import savedPlaylists from "../../data/playlists.json";
 
@@ -30,4 +30,24 @@ export const usePlaylists = (): Playlists => {
   }, []);
 
   return playlists;
+};
+
+/**
+ * Returns the songs in a random order that stays the same during the visit.
+ * The first render keeps the original order to match the prerendered page.
+ */
+export const useShuffledSongs = (songs: Video[]): Video[] => {
+  const [isShuffled, setIsShuffled] = useState(false);
+  const positionsRef = useRef(new Map<string, number>());
+
+  useEffect(() => setIsShuffled(true), []);
+
+  return useMemo(() => {
+    if (!isShuffled) return songs;
+    const positions = positionsRef.current;
+    for (const { id } of songs) {
+      if (!positions.has(id)) positions.set(id, Math.random());
+    }
+    return [...songs].sort((a, b) => positions.get(a.id)! - positions.get(b.id)!);
+  }, [songs, isShuffled]);
 };
